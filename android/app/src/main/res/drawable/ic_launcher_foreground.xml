@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three bar lines with the middle of a chart row filled in, like the selected bar in the editor. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#9DAAC0" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:pathData="M31,35V73M51,35V73M78,35V73" />
+    <path android:fillColor="#F0C05A" android:pathData="M60,40h9a4,4 0 0 1 4,4v20a4,4 0 0 1 -4,4h-9a4,4 0 0 1 -4,-4v-20a4,4 0 0 1 4,-4z" />
+</vector>
