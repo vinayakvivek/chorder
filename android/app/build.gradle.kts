@@ -21,6 +21,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // The key already registered in Firebase. Updates only install over a build signed with the same one.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

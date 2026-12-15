@@ -12,10 +12,10 @@ data class Line(
     val id: String = UUID.randomUUID().toString(),
     val bars: List<Bar> = emptyList(),
     val lyrics: String = "",
-    /** Website-only switch; the app always shows lyrics. */
+    /** Kept for songs written by the 2020 website; lyrics always show. */
     val showLyrics: Boolean = false,
     val repeat: Int = 1,
-    /** "Verse", "Chorus"... App-only: saving the song on the website drops it. */
+    /** "Verse", "Chorus"... */
     val section: String = "",
 )
 

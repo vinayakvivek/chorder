@@ -5,7 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 
 /**
- * The app's own Firebase project (the website uses an older one). These values ship inside every copy of
+ * The Firebase project shared with the website. These values ship inside every copy of
  * the app and aren't secret; access is controlled by sign-in and the Firestore rules.
  */
 object FirebaseConfig {
