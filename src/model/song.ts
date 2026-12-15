@@ -85,3 +85,15 @@ export function barsPerRow(needed: number[], available: number): number {
   const widest = Math.max(0, ...needed);
   return [4, 2].find((n) => widest <= available / n) ?? 1;
 }
+
+/** Shares out blocks, by height, over columns with this much room. A block is never split; one too tall gets a column to itself. */
+export function paginate(heights: number[], room: number): number[][] {
+  const columns: number[][] = [[]];
+  let used = 0;
+  heights.forEach((height, i) => {
+    if (used > 0 && used + height > room) { columns.push([]); used = 0; }
+    columns.at(-1)!.push(i);
+    used += height;
+  });
+  return columns;
+}

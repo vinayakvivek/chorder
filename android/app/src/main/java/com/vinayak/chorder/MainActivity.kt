@@ -28,8 +28,10 @@ import com.vinayak.chorder.ui.ChorderTheme
 import com.vinayak.chorder.ui.EditorScreen
 import com.vinayak.chorder.ui.Ink
 import com.vinayak.chorder.ui.ReadingScreen
+import com.vinayak.chorder.ui.SetScreen
 import com.vinayak.chorder.ui.SignInScreen
 import com.vinayak.chorder.ui.SongsScreen
+import com.vinayak.chorder.ui.StageScreen
 import com.vinayak.chorder.ui.style
 import kotlinx.coroutines.delay
 
@@ -55,11 +57,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Chorder(vm: ChorderViewModel) = ChorderTheme {
     Box(Modifier.fillMaxSize().background(Ink.ground)) {
-        BackHandler(vm.user != null && vm.screen != Screen.Songs) { vm.back() }
+        BackHandler(vm.user != null && (vm.screen != Screen.Songs || vm.showingSets)) { vm.back() }
         if (vm.user == null) SignInScreen(vm) else when (vm.screen) {
             Screen.Songs -> SongsScreen(vm)
             Screen.Reading -> ReadingScreen(vm)
             Screen.Editing -> EditorScreen(vm)
+            Screen.SetList -> SetScreen(vm)
+            Screen.Stage -> StageScreen(vm)
         }
         vm.message?.let { text ->
             LaunchedEffect(text) { delay(5_000); vm.message = null }

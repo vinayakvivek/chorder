@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,48 +47,72 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vinayak.chorder.ChorderViewModel
+import com.vinayak.chorder.model.songsFrom
 
 @Composable
 fun SongsScreen(vm: ChorderViewModel) {
     var creating by rememberSaveable { mutableStateOf(false) }
-    val songs = vm.visibleSongs
-    val none = songs != null && songs.isEmpty() && vm.query.isBlank()
+    val sets = vm.showingSets
+    val create = if (sets) "New set list" else "New song"
+    val shown: List<Any>? = if (sets) vm.visibleSets else vm.visibleSongs
+    val failed = if (sets) vm.setsFailed || vm.loadFailed else vm.loadFailed
+    val none = shown != null && shown.isEmpty() && (sets || vm.query.isBlank())
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Title("Songs", 34.sp, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
+                Tab("Songs", !sets) { vm.showingSets = false }
+                Tab("Set lists", sets) { vm.showingSets = true }
+                Spacer(Modifier.weight(1f))
                 AccountButton(vm)
             }
-            if (!none) SearchField(vm.query) { vm.query = it }
+            if (!none && !sets) SearchField(vm.query) { vm.query = it }
             when {
-                vm.loadFailed -> Notice("Couldn’t load your songs", "Check your connection, then try again.") { PrimaryButton("Try again", vm::reload) }
-                songs == null -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                failed -> Notice("Couldn’t load your songs", "Check your connection, then try again.") { PrimaryButton("Try again", vm::reload) }
+                shown == null -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Ink.brass)
                     Text("Loading songs. The first time needs internet.", style = style(17.sp, color = Ink.quiet))
                 }
-                none -> Notice("Write your first song", "Give it a name and a key, then tap in the chords.") { PrimaryButton("New song", { creating = true }, icon = Icons.Rounded.Add) }
-                songs.isEmpty() -> Text("No songs match “${vm.query.trim()}”.", Modifier.padding(20.dp), style = style(18.sp, color = Ink.lyric))
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 104.dp)) {
-                    items(songs, key = { it.id }) { song ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.openSong(song.id) }.heightIn(min = 64.dp).padding(vertical = 10.dp),
-                            Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-                        ) {
-                            Text(song.name, Modifier.weight(1f), style = style(20.sp, 500), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(song.key, style = style(20.sp, 600, Ink.quiet))
-                        }
-                        HorizontalDivider(color = Ink.raised)
-                    }
-                }
+                none && sets -> Notice("Plan your first set", "Pick songs, put them in order, then play through them on stage.") { PrimaryButton(create, { creating = true }, icon = Icons.Rounded.Add) }
+                none -> Notice("Write your first song", "Give it a name and a key, then tap in the chords.") { PrimaryButton(create, { creating = true }, icon = Icons.Rounded.Add) }
+                shown.isEmpty() -> Text("No songs match “${vm.query.trim()}”.", Modifier.padding(20.dp), style = style(18.sp, color = Ink.lyric))
+                sets -> Rows(vm.visibleSets.orEmpty(), { it.id }, { it.name }, { countSongs(it.songsFrom(vm.allSongs).size) }) { vm.openSet(it.id) }
+                else -> Rows(vm.visibleSongs.orEmpty(), { it.id }, { it.name }, { it.key }) { vm.openSong(it.id) }
             }
         }
-        if (songs != null && !none && !vm.loadFailed) {
-            PrimaryButton("New song", { creating = true }, Modifier.align(Alignment.BottomEnd).padding(20.dp), Icons.Rounded.Add)
+        if (shown != null && !none && !failed) {
+            PrimaryButton(create, { creating = true }, Modifier.align(Alignment.BottomEnd).padding(20.dp), Icons.Rounded.Add)
         }
     }
-    if (creating) NewSongSheet({ creating = false }) { name, key, tempo -> creating = false; vm.createSong(name, key, tempo) }
+    if (creating && sets) NameSheet("New set list", "Create set list", "", { creating = false }) { creating = false; vm.createSet(it) }
+    else if (creating) NewSongSheet({ creating = false }) { name, key, tempo -> creating = false; vm.createSong(name, key, tempo) }
 }
+
+fun countSongs(count: Int) = when (count) { 0 -> "No songs"; 1 -> "1 song"; else -> "$count songs" }
+
+@Composable
+private fun Tab(text: String, on: Boolean, onClick: () -> Unit) = Text(
+    text,
+    Modifier.selectable(on, role = Role.Tab, onClick = onClick)
+        .drawBehind { if (on) drawRect(Ink.brass, androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()), size.copy(height = 3.dp.toPx())) }
+        .padding(vertical = 5.dp),
+    style = style(28.sp, 700, if (on) Ink.text else Ink.quiet), maxLines = 1,
+)
+
+@Composable
+private fun <T> Rows(items: List<T>, id: (T) -> String, name: (T) -> String, detail: (T) -> String, onOpen: (T) -> Unit) =
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 104.dp)) {
+        items(items, key = { id(it) }) { item ->
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(item) }.heightIn(min = 64.dp).padding(vertical = 10.dp),
+                Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+            ) {
+                Text(name(item), Modifier.weight(1f), style = style(20.sp, 500), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(detail(item), style = style(18.sp, 600, Ink.quiet))
+            }
+            HorizontalDivider(color = Ink.raised)
+        }
+    }
 
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) = Row(
@@ -114,7 +140,7 @@ private fun AccountButton(vm: ChorderViewModel) = Box {
 }
 
 @Composable
-private fun Notice(title: String, text: String, action: @Composable () -> Unit) =
+fun Notice(title: String, text: String, action: @Composable () -> Unit) =
     Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = 80.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Title(title, 26.sp)
         Text(text, Modifier.padding(bottom = 12.dp), style = style(19.sp, color = Ink.lyric).copy(lineHeight = 27.sp))

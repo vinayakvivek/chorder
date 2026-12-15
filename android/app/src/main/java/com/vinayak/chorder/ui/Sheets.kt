@@ -110,10 +110,10 @@ fun SongSheet(
 }
 
 @Composable
-fun DeleteDialog(name: String, onClose: () -> Unit, onDelete: () -> Unit) = AlertDialog(
+fun DeleteDialog(name: String, onClose: () -> Unit, kind: String = "song", note: String = "This can’t be undone.", onDelete: () -> Unit) = AlertDialog(
     onDismissRequest = onClose, containerColor = Ink.surface,
     title = { Title("Delete “$name”?", 22.sp) },
-    text = { Text("This can’t be undone.", style = style(17.sp, color = Ink.lyric)) },
-    confirmButton = { TextButton(onDelete) { Text("Delete song", style = style(17.sp, 700, Ink.danger)) } },
+    text = { Text(note, style = style(17.sp, color = Ink.lyric)) },
+    confirmButton = { TextButton(onDelete) { Text("Delete $kind", style = style(17.sp, 700, Ink.danger)) } },
     dismissButton = { TextButton(onClose) { Text("Keep it", style = style(17.sp, 600)) } },
 )

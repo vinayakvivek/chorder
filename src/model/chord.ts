@@ -11,10 +11,9 @@ export interface Chord { root: string; quality: string; bass?: string }
 
 const tidyNote = (note: string) => note[0].toUpperCase() + (note[1] ? ('#♯'.includes(note[1]) ? '#' : '♭') : '');
 
-const shiftNote = (note: string, steps: number) => {
-  const accidental = note[1] === '#' ? 1 : note[1] === '♭' ? -1 : 0;
-  return NOTES[(((LETTERS[note[0]] + accidental + steps) % 12) + 12) % 12];
-};
+const noteIndex = (note: string) => LETTERS[note[0]] + (note[1] === '#' ? 1 : note[1] === '♭' ? -1 : 0);
+const around = (steps: number) => ((steps % 12) + 12) % 12;
+const shiftNote = (note: string, steps: number) => NOTES[around(noteIndex(note) + steps)];
 
 /** Null for anything that isn't a chord: repeat marks, rests, words. */
 export function parseChord(text: string): Chord | null {
@@ -33,6 +32,12 @@ export function transposeLabel(label: string, steps: number): string {
     const c = parseChord(text);
     return c ? chordText({ ...c, root: shiftNote(c.root, steps), bass: c.bass && shiftNote(c.bass, steps) }) : text;
   }).join(' ');
+}
+
+/** How far up to go from one key to reach another; 0 when either isn't a key. */
+export function keySteps(from: string, to: string): number {
+  const [a, b] = [parseChord(from), parseChord(to)];
+  return a && b ? around(noteIndex(b.root) - noteIndex(a.root)) : 0;
 }
 
 const MAJOR: [number, string][] = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']];

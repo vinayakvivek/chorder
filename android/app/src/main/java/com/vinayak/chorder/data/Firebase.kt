@@ -15,7 +15,9 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
+import com.vinayak.chorder.model.SetList
 import com.vinayak.chorder.model.Song
+import com.vinayak.chorder.model.setFromMap
 import com.vinayak.chorder.model.songFromMap
 import com.vinayak.chorder.model.toMap
 import kotlinx.coroutines.CancellationException
@@ -30,7 +32,9 @@ private const val TAG = "Chorder"
 
 /** Songs live in users/{uid}/songs, laid out the way the website does it. Firestore caches them for offline use. */
 class FirestoreSongs(userId: String) : SongRepository {
-    private val collection = FirebaseFirestore.getInstance().collection("users").document(userId).collection("songs")
+    private val person = FirebaseFirestore.getInstance().collection("users").document(userId)
+    private val collection = person.collection("songs")
+    private val setLists = person.collection("setlists")
 
     override fun songs(): Flow<SongList> = callbackFlow {
         val listener = collection.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
@@ -56,6 +60,21 @@ class FirestoreSongs(userId: String) : SongRepository {
 
     override fun delete(id: String, onError: () -> Unit) {
         collection.document(id).delete().addOnFailureListener { Log.e(TAG, "delete refused", it); onError() }
+    }
+
+    override fun sets(): Flow<List<SetList>> = callbackFlow {
+        val listener = setLists.addSnapshotListener { snapshot, error ->
+            if (error != null) close(error) else if (snapshot != null) trySend(snapshot.documents.map { setFromMap(it.id, it.data.orEmpty()) })
+        }
+        awaitClose { listener.remove() }
+    }
+
+    override fun save(set: SetList, onError: () -> Unit) {
+        setLists.document(set.id).set(set.toMap(), SetOptions.merge()).addOnFailureListener { Log.e(TAG, "set list refused", it); onError() }
+    }
+
+    override fun deleteSet(id: String, onError: () -> Unit) {
+        setLists.document(id).delete().addOnFailureListener { Log.e(TAG, "delete refused", it); onError() }
     }
 }
 

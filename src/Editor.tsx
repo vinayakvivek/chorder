@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { go } from './App';
+import { closeTo, go } from './App';
 import { BarRows } from './Chart';
 import { chordsInKey, ROOTS } from './model/chord';
 import * as ed from './model/editor';
@@ -48,8 +48,6 @@ export function Editor({ song: start, waiting, onSave }: { song: Song; waiting: 
     return () => { removeEventListener('beforeunload', closing); removeEventListener('pagehide', now); document.removeEventListener('visibilitychange', now); now(); };
   }, []);
 
-  const done = () => { if (history.state?.fromReading) history.back(); else location.replace(go.song(start.id)); };
-
   const onKey = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
     if (sheet !== null || target.closest('input')) return;
@@ -91,7 +89,7 @@ export function Editor({ song: start, waiting, onSave }: { song: Song; waiting: 
         <div className="song-header">
           <input className="name" aria-label="Song name" placeholder="Song name" value={song.name} onChange={(e) => { const name = e.target.value; edit((s) => ed.setName(s, name)); }} />
           <IconButton name="undo" label="Undo" disabled={!ed.canUndo(state)} onClick={() => edit(ed.undo)} />
-          <button type="button" className="primary small" onClick={done}>Done</button>
+          <button type="button" className="primary small" onClick={() => closeTo(go.song(start.id))}>Done</button>
         </div>
         <div className="chips">
           <button type="button" className="chip" onClick={() => setSheet('key')}>{song.key ? `Key ${song.key}` : 'Set key'}</button>

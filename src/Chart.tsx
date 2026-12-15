@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { barsPerRow, chordsOf, type Bar } from './model/song';
-import { useWidth } from './ui';
+import { useSize } from './ui';
 
 const FONT = '"Atkinson Hyperlegible Next Variable", sans-serif';
 const GAP = 10;
@@ -34,7 +34,7 @@ interface Props {
 
 /** One line of the chart: bar lines with the chords centred between them. */
 export function BarRows({ bars, size, selected = -1, draft = null, onPick }: Props) {
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, { width }] = useSize<HTMLDivElement>();
   useFontReady();
   const perRow = width ? barsPerRow(bars.map((bar, i) => roomNeeded(i === selected && draft !== null ? [draft] : bar, size)), width) : 4;
   return (

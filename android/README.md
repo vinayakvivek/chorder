@@ -9,7 +9,9 @@ Write chord sheets and read them while you play. Kotlin and Jetpack Compose.
 - **Reading never changes a song.** The key buttons only affect the screen; "Save in key of ..." in the song menu keeps the change.
 - **The editor saves by itself** 0.8 s after the last change, on Done, and when the app goes to the background. The last save wins.
 - **Four bars to a row**, or two or one when a bar's chords need more room.
-- **Left out on purpose:** tuner, metronome, chord diagrams, setlists, collaboration.
+- **Pages fill the screen** instead of copying A4, so chords stay readable on a phone. Wide screens get two columns.
+- **A set list points at songs** and adds only an order and a key, so editing a song updates every set it's in.
+- **Left out on purpose:** tuner, metronome, chord diagrams, collaboration.
 
 ## Layout
 

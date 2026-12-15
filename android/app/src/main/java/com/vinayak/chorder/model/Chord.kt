@@ -21,6 +21,13 @@ private fun noteIndex(note: String): Int {
 
 private fun shiftNote(note: String, steps: Int) = NOTES[(noteIndex(note) + steps).mod(NOTES.size)]
 
+/** How far up to go from one key to reach another; 0 when either isn't a key. */
+fun keySteps(from: String, to: String): Int {
+    val a = parseChord(from) ?: return 0
+    val b = parseChord(to) ?: return 0
+    return (noteIndex(b.root) - noteIndex(a.root)).mod(NOTES.size)
+}
+
 private fun tidyNote(note: String) = NOTE.matchEntire(note)!!.let { m ->
     m.groupValues[1].uppercase() + when (m.groupValues[2]) { "" -> ""; "#", "♯" -> "#"; else -> "♭" }
 }

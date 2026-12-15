@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { go } from './App';
+import { closeTo, go, openOver } from './App';
 import { BarRows } from './Chart';
 import { details, songAsText, transposed, type Song } from './model/song';
-import { Icon, IconButton, MenuItem, Sheet } from './ui';
+import { Stage } from './Stage';
+import { Icon, IconButton, MenuItem, Sheet, useScreenAwake } from './ui';
 
-interface Props { song: Song; names: string[]; onSave: (song: Song) => void; onDelete: (song: Song) => void }
+interface Props { song: Song; names: string[]; asPage: boolean; onSave: (song: Song) => void; onDelete: (song: Song) => void }
 
-export function Reading({ song: saved, names, onSave, onDelete }: Props) {
+export function Reading({ song: saved, names, asPage, onSave, onDelete }: Props) {
   const [shift, setShift] = useState(0);
   const [scrolling, setScrolling] = useState(false);
   const [menu, setMenu] = useState<'' | 'song' | 'delete'>('');
@@ -14,8 +15,6 @@ export function Reading({ song: saved, names, onSave, onDelete }: Props) {
   const song = transposed(saved, shift);
   const size = innerWidth < 700 ? 25 : 32;
   useScreenAwake();
-
-  const startEditing = () => { location.hash = go.edit(saved.id); history.replaceState({ fromReading: true }, ''); };
 
   const copy = async () => {
     await navigator.clipboard.writeText(songAsText(song));
@@ -32,12 +31,15 @@ export function Reading({ song: saved, names, onSave, onDelete }: Props) {
     location.hash = go.song(copy.id);
   };
 
+  if (asPage) return <Stage songs={[song]} onClose={() => closeTo(go.song(saved.id))} />;
+
   return (
     <main className={`page reading${scrolling ? ' scrolling' : ''}`}>
       <header className="song-header">
         <a className="icon" href={go.songs} aria-label="Back to songs" title="Back to songs"><Icon name="back" /></a>
         <h1>{song.name}</h1>
-        <IconButton name="edit" label="Edit song" onClick={startEditing} />
+        <IconButton name="page" label="View as pages" onClick={() => openOver(go.pages(saved.id))} />
+        <IconButton name="edit" label="Edit song" onClick={() => openOver(go.edit(saved.id))} />
         <IconButton name="more" label="Song options" onClick={() => setMenu('song')} />
       </header>
       <p className="print-only">{details(song)}</p>
@@ -135,20 +137,4 @@ function ScrollBar({ onStop }: { onStop: () => void }) {
       <button type="button" className="primary small" onClick={onStop}>Stop</button>
     </div>
   );
-}
-
-/** Keeps the screen on while a song is open, where the browser allows it. */
-function useScreenAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | undefined;
-    let left = false;
-    const ask = async () => {
-      if (document.hidden) return;
-      const next = await navigator.wakeLock?.request('screen').catch(() => undefined);
-      if (left) next?.release(); else lock = next;
-    };
-    ask();
-    document.addEventListener('visibilitychange', ask);
-    return () => { left = true; lock?.release(); document.removeEventListener('visibilitychange', ask); };
-  }, []);
 }

@@ -39,7 +39,7 @@ fun chordScale(count: Int) = when { count > 2 -> 0.7f; count == 2 -> 0.78f; else
 
 /** One line of the chart: bar lines with the chords centred between them. Editable when [onTap] is given. */
 @Composable
-fun BarRows(bars: List<Bar>, chordSize: TextUnit, height: Dp, modifier: Modifier = Modifier, selected: Int = -1, onTap: ((Int) -> Unit)? = null) = BoxWithConstraints(modifier) {
+fun BarRows(bars: List<Bar>, chordSize: TextUnit, height: Dp, modifier: Modifier = Modifier, selected: Int = -1, ink: Color = Ink.text, rule: Color = Ink.barLine, onTap: ((Int) -> Unit)? = null) = BoxWithConstraints(modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val room = constraints.maxWidth.toFloat()
@@ -63,8 +63,8 @@ fun BarRows(bars: List<Bar>, chordSize: TextUnit, height: Dp, modifier: Modifier
                         Modifier.weight(1f).fillMaxHeight()
                             .drawBehind {
                                 val w = 2.dp.toPx()
-                                drawLine(Ink.barLine, Offset(w / 2, 0f), Offset(w / 2, size.height), w)
-                                if (c == row.lastIndex) drawLine(Ink.barLine, Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
+                                drawLine(rule, Offset(w / 2, 0f), Offset(w / 2, size.height), w)
+                                if (c == row.lastIndex) drawLine(rule, Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
                             }
                             .then(
                                 if (onTap == null) Modifier else Modifier
@@ -81,7 +81,7 @@ fun BarRows(bars: List<Bar>, chordSize: TextUnit, height: Dp, modifier: Modifier
                         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         bar.chords.forEach {
-                            Text(it, style = style(chordSize * chordScale(bar.chords.size), 700, if (isSelected) Ink.ground else Ink.text), maxLines = 1, softWrap = false)
+                            Text(it, style = style(chordSize * chordScale(bar.chords.size), 700, if (isSelected) Ink.ground else ink), maxLines = 1, softWrap = false)
                         }
                     }
                 }

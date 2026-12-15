@@ -13,11 +13,19 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.vinayak.chorder.data.SongList
+import com.vinayak.chorder.model.toggle
 import com.vinayak.chorder.model.transposed
 import com.vinayak.chorder.share.ChartPrinter
 import org.junit.Assert.assertEquals
@@ -30,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** Drives the real screens with a fake song store. Pictures land in build/screens. */
-@OptIn(ExperimentalRoborazziApi::class)
+@OptIn(ExperimentalRoborazziApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
@@ -119,6 +127,43 @@ class ScreensTest {
         assertEquals("Dm", vm.editor!!.song.key)
         tapPad("Dm"); tapPad("C")
         assertEquals(listOf("Dm", "C"), vm.editor!!.song.lines[0].bars.flatMap { it.chords })
+    }
+
+    @Test fun `put a set together and perform it`() {
+        val vm = start(); tap("Set lists"); picture("sets-empty")
+        tap("New set list")
+        ui.onNode(hasSetTextAction() and androidx.compose.ui.test.hasContentDescription("Name")).performTextInput("Friday gig")
+        tap("Create set list"); tap("Add songs")
+        tap("Amazing Grace"); tap("House of the Rising Sun"); tap("Greensleeves"); picture("set-add")
+        tap("Done, 3 songs"); ui.waitForIdle()
+        tapIcon("Amazing Grace, key G"); tap("A"); picture("set-key")
+        assertEquals("A", vm.setSongs[0].key)
+        androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle(); picture("set")
+        tap("Perform"); ui.waitForIdle(); picture("perform")
+        ui.onNodeWithText("Page 1 of 2").assertIsDisplayed()
+        ui.onNodeWithText("Next: House of the Rising Sun in Am").assertIsDisplayed()
+        tapIcon("Next page"); ui.waitForIdle(); picture("perform-2")
+        ui.onNodeWithText("Page 2 of 2").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Song pages").performTouchInput { swipeLeft() }; ui.waitForIdle()
+        assertEquals("House of the Rising Sun", vm.stage!!.song!!.name)
+        ui.onNodeWithContentDescription("Song pages").performTouchInput { swipeRight() }; ui.waitForIdle()
+        ui.onNodeWithText("Page 2 of 2").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Song pages").performKeyInput { pressKey(Key.PageDown) }; ui.waitForIdle()
+        assertEquals("House of the Rising Sun", vm.stage!!.song!!.name)
+        tapIcon("Close"); ui.onNodeWithText("Perform").assertIsDisplayed()
+    }
+
+    @Test fun `drag a song to a new place in the set`() {
+        val vm = start(); vm.createSet("Gig"); vm.editSet { toggle("grace").toggle("sun").toggle("green") }; ui.waitForIdle()
+        ui.onNodeWithContentDescription("Move Greensleeves").performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, -13.2.dp.toPx())) }; up() }
+        ui.waitForIdle()
+        assertEquals(listOf("green", "grace", "sun"), vm.setSongs.map { it.id })
+    }
+
+    @Test @Config(qualifiers = "w1180dp-h820dp-land-xhdpi") fun `a sideways tablet shows two columns`() {
+        start(); tap("Amazing Grace"); tapIcon("View as pages"); picture("pages-tablet")
+        ui.onNodeWithText("Page 1 of 1").assertIsDisplayed()
+        ui.onNodeWithText("Ending").assertIsDisplayed()
     }
 
     @Test fun `new account sees how to start`() {

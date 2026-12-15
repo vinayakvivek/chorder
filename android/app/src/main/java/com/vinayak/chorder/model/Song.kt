@@ -97,3 +97,15 @@ fun barsPerRow(needed: List<Float>, available: Float): Int {
     val widest = needed.maxOrNull() ?: 0f
     return listOf(4, 2).firstOrNull { widest <= available / it } ?: 1
 }
+
+/** Shares out blocks, by height, over columns with this much room. A block is never split; one too tall gets a column to itself. */
+fun paginate(heights: List<Int>, room: Int): List<List<Int>> {
+    val columns = mutableListOf(mutableListOf<Int>())
+    var used = 0
+    heights.forEachIndexed { i, height ->
+        if (used > 0 && used + height > room) { columns += mutableListOf<Int>(); used = 0 }
+        columns.last() += i
+        used += height
+    }
+    return columns
+}

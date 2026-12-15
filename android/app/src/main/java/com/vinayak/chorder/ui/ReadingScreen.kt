@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -96,6 +97,7 @@ fun ReadingScreen(vm: ChorderViewModel) {
             if (!scrolling) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to songs", { vm.back() })
                 Title(song.name, 22.sp, Modifier.weight(1f).padding(horizontal = 4.dp), lines = 2)
+                RoundIcon(Icons.Outlined.Description, "View as pages", vm::viewPages)
                 RoundIcon(Icons.Rounded.Edit, "Edit song", vm::startEditing)
                 RoundIcon(Icons.Rounded.MoreVert, "Song options", { menu = true })
             }

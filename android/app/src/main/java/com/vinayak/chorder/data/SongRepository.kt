@@ -1,6 +1,7 @@
 package com.vinayak.chorder.data
 
 import android.content.Context
+import com.vinayak.chorder.model.SetList
 import com.vinayak.chorder.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,10 @@ interface SongRepository {
     /** Returns at once and works offline. [onError] is called only if the server refuses the change. */
     fun save(song: Song, onError: () -> Unit)
     fun delete(id: String, onError: () -> Unit)
+
+    fun sets(): Flow<List<SetList>>
+    fun save(set: SetList, onError: () -> Unit)
+    fun deleteSet(id: String, onError: () -> Unit)
 }
 
 data class User(val id: String, val name: String, val email: String)

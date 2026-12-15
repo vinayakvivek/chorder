@@ -37,7 +37,7 @@ svg { width: 24px; height: 24px; flex: none; display: block; }
 .quiet { color: var(--quiet); }
 .print-only { display: none; }
 
-.page { max-width: 900px; margin: 0 auto; padding: 0 var(--side); min-height: 100dvh; display: flex; flex-direction: column; }
+.page { max-width: 900px; margin: 0 auto; padding: env(safe-area-inset-top) var(--side) 0; min-height: 100dvh; display: flex; flex-direction: column; }
 .page > article { flex: 1; }
 
 /* ---- buttons ---- */
@@ -63,7 +63,7 @@ svg { width: 24px; height: 24px; flex: none; display: block; }
   .icon:not(:disabled):hover, .text:hover, .menu-item:hover, .plain:hover { background: var(--raised); }
   .sheet .icon:not(:disabled):hover, .soft:hover { background: var(--key); }
   .key:not(.soft, .plain):hover { background: #4a5a78; }
-  .song-list a:hover span { color: var(--brass); }
+  .rows :is(a, .row):hover span { color: var(--brass); }
   .bar:not(.on):is(button):hover .block { background: var(--surface); }
 }
 
@@ -74,6 +74,7 @@ svg { width: 24px; height: 24px; flex: none; display: block; }
 .motif .bar { height: clamp(140px, 30vh, 260px); }
 .sign-in h1 { font-size: clamp(40px, 6vw, 56px); }
 .sign-in p { max-width: 34em; margin: 12px 0 32px; color: var(--lyric); font-size: 19px; }
+.sign-in .install { margin: 20px 0 0; font-size: 17px; color: var(--quiet); }
 .sign-in .problem { margin: 20px 0 0; color: var(--danger); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .actions > * { flex: 1 1 260px; }
@@ -84,18 +85,43 @@ svg { width: 24px; height: 24px; flex: none; display: block; }
 
 /* ---- songs ---- */
 
-.songs-header { display: flex; align-items: center; gap: 12px; padding: 24px 0 16px; }
-.songs-header h1 { font-size: 34px; margin-right: auto; }
+.home-header { display: flex; align-items: center; gap: 12px; padding: 24px 0 16px; }
+.home-header nav { display: flex; gap: 22px; margin-right: auto; font-size: 28px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.home-header nav a { color: var(--quiet); }
+.home-header nav a[aria-current] { color: var(--text); box-shadow: inset 0 -3px var(--brass); }
+@media (max-width: 699px) {
+  .floating { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 1; }
+  .home .rows { padding-bottom: 104px; }
+}
 .account { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; }
 .account span { width: 38px; height: 38px; border-radius: 50%; background: var(--raised); font-weight: 600; display: grid; place-items: center; }
 .search { display: flex; align-items: center; gap: 10px; height: 48px; padding-left: 14px; border-radius: 14px; background: var(--surface); }
 .search:focus-within { outline: 2px solid var(--bar-line); }
 .search > svg { width: 22px; color: var(--quiet); }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; }
-.song-list { list-style: none; padding: 8px 0 40px; }
-.song-list a { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--raised); font-size: 20px; }
-.song-list span { flex: 1; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
-.song-list b { font-weight: 600; color: var(--quiet); }
+.rows { list-style: none; padding: 8px 0 40px; }
+.rows :is(a, .row) { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--raised); font-size: 20px; text-align: left; }
+.rows span { flex: 1; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.rows b { font-weight: 600; color: var(--quiet); }
+.rows small { font-size: 17px; color: var(--quiet); }
+
+.set { flex: 1; }
+.set li { display: flex; align-items: center; background: var(--ground); border-bottom: 1px solid var(--raised); margin-right: -12px; }
+.set .row { border: 0; flex: 1; min-width: 0; height: 64px; }
+.set .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set i { width: 1.4em; font-style: normal; font-variant-numeric: tabular-nums; color: var(--quiet); }
+.grip { color: var(--quiet); touch-action: none; cursor: grab; }
+.dragging { user-select: none; -webkit-user-select: none; }
+.dragging li { transition: transform 0.15s; }
+.dragging li.held { transition: none; position: relative; z-index: 1; background: var(--surface); cursor: grabbing; }
+.picks { list-style: none; padding: 0; margin: 4px 0 16px; }
+.picks button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; text-align: left; font-size: 19px; }
+.picks span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.picks b { font-weight: 600; color: var(--quiet); }
+.picks em { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--bar-line); display: grid; place-items: center; flex: none; }
+.picks svg { width: 20px; height: 20px; }
+.picks [aria-checked='true'] em { background: var(--brass); border-color: var(--brass); color: var(--ground); }
+.wide { width: 100%; }
 .note { padding: 20px 0; color: var(--lyric); }
 .notice { margin: auto 0; padding-bottom: 80px; }
 .notice h2 { font-size: 26px; }
@@ -125,7 +151,7 @@ button.bar:focus-visible { outline-offset: -2px; border-radius: 9px; }
 
 .song-header { display: flex; align-items: center; gap: 4px; padding: 10px 0; }
 .song-header h1 { flex: 1; min-width: 0; font-size: 22px; padding: 0 4px; }
-.reading .song-header { margin-left: -12px; margin-right: -12px; }
+.overhang, .reading .song-header { margin-left: -12px; margin-right: -12px; }
 @media (min-width: 700px) {
   .song-header { padding: 20px 0 16px; }
   .song-header h1 { font-size: 30px; }
@@ -154,7 +180,8 @@ button.bar:focus-visible { outline-offset: -2px; border-radius: 9px; }
 
 /* ---- the editor ---- */
 
-.editor > header { position: sticky; top: 0; z-index: 1; background: var(--ground); padding-bottom: 8px; }
+.editor { padding-top: 0; }
+.editor > header { position: sticky; top: 0; z-index: 1; background: var(--ground); padding: env(safe-area-inset-top) 0 8px; }
 .name { flex: 1; min-width: 0; height: 48px; border: 0; padding: 0; background: none; outline: none; font-size: 22px; font-weight: 700; }
 .name::placeholder { font-weight: 400; }
 .editor .song-header { padding: 6px 0; }
@@ -226,7 +253,27 @@ legend { font-size: 16px; color: var(--lyric); padding: 0 0 6px; }
 
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 2; width: max-content; max-width: calc(100vw - 40px); padding: 14px 18px; border-radius: 14px; background: var(--text); color: var(--ground); }
 
-@media (prefers-reduced-motion: reduce) { .draft::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .draft::after { animation: none; } .dragging li { transition: none; } }
+
+/* ---- pages on screen, for one song or a whole set ---- */
+
+.stage { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); background: var(--ground); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.paper, .stage footer { --text: #000; --lyric: #111; --quiet: #444; --brass: #000; --bar-line: #777; --raised: #e6e6e6; background: #fff; color: #000; }
+.paper { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: pointer; }
+.measure { position: absolute; visibility: hidden; }
+.spread { height: 100%; display: grid; }
+.spread > div { min-width: 0; min-height: 0; overflow-y: auto; }
+.title { padding-bottom: 16px; }
+.title h1 { font-size: 26px; }
+.title p { color: var(--quiet); font-size: 16px; }
+.paper .line { padding-bottom: 18px; }
+.paper .line h2 { font-size: 1em; font-weight: 700; padding: 2px 0 8px; }
+.paper .line p { padding-top: 4px; line-height: 1.3; }
+.stage footer { display: flex; align-items: center; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid #ccc; }
+.stage footer p { flex: 1; min-width: 0; padding: 0 8px; font-size: 15px; line-height: 1.3; }
+.stage footer :is(span, b) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage footer b { font-size: 17px; }
+.stage .icon:disabled { color: #bbb; }
 
 /* ---- paper ---- */
 

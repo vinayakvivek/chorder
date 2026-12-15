@@ -7,6 +7,7 @@ import com.vinayak.chorder.data.SongRepository
 import com.vinayak.chorder.data.User
 import com.vinayak.chorder.model.Bar
 import com.vinayak.chorder.model.Line
+import com.vinayak.chorder.model.SetList
 import com.vinayak.chorder.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ class FakeSongs(vararg initial: Song) : SongRepository {
     val state = MutableStateFlow(SongList(initial.toList()))
     val saves = mutableListOf<Song>()
     var refuse = false
+    val sets = MutableStateFlow(emptyList<SetList>())
     fun stored(id: String) = state.value.songs.single { it.id == id }
 
     override fun songs(): Flow<SongList> = state
@@ -26,6 +28,10 @@ class FakeSongs(vararg initial: Song) : SongRepository {
     override fun delete(id: String, onError: () -> Unit) {
         state.value = SongList(state.value.songs.filter { it.id != id })
     }
+
+    override fun sets(): Flow<List<SetList>> = sets
+    override fun save(set: SetList, onError: () -> Unit) { sets.value = sets.value.filter { it.id != set.id } + set }
+    override fun deleteSet(id: String, onError: () -> Unit) { sets.value = sets.value.filter { it.id != id } }
 }
 
 class FakeAccounts(signedIn: Boolean = true) : Accounts {

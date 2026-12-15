@@ -12,8 +12,11 @@ import com.vinayak.chorder.data.SongList
 import com.vinayak.chorder.data.SongRepository
 import com.vinayak.chorder.data.User
 import com.vinayak.chorder.model.EditorState
+import com.vinayak.chorder.model.SetList
 import com.vinayak.chorder.model.Song
+import com.vinayak.chorder.model.newSet
 import com.vinayak.chorder.model.newSong
+import com.vinayak.chorder.model.songsFrom
 import com.vinayak.chorder.model.transposed
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,7 +24,21 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-enum class Screen { Songs, Reading, Editing }
+enum class Screen { Songs, Reading, Editing, SetList, Stage }
+
+/** Songs shown as pages: a single one, or a set being performed. Keeps its own copy, so nothing shifts mid-song. */
+data class Stage(val songs: List<Song>, val index: Int = 0, val page: Int = 0, val pages: Int = 1, val fromSet: Boolean = false) {
+    val song: Song? get() = songs.getOrNull(index)
+    val next: Song? get() = songs.getOrNull(index + 1)
+    val canGoBack: Boolean get() = page > 0 || index > 0
+    val canGoOn: Boolean get() = page < pages - 1 || next != null
+
+    fun turned(by: Int): Stage = when {
+        page + by in 0 until pages -> copy(page = page + by)
+        index + by in songs.indices -> copy(index = index + by, page = if (by > 0) 0 else Int.MAX_VALUE, pages = 1)
+        else -> this
+    }
+}
 
 class ChorderViewModel(
     private val accounts: Accounts,
@@ -44,7 +61,19 @@ class ChorderViewModel(
     /** What the editor looked like when it was last written to storage. */
     private var savedDraft by mutableStateOf<Song?>(null)
 
+    private var sets by mutableStateOf<List<SetList>?>(null)
+    var setsFailed by mutableStateOf(false); private set
+    /** Which half of the first screen is showing. */
+    var showingSets by mutableStateOf(false)
+    var set by mutableStateOf<SetList?>(null); private set
+    var stage by mutableStateOf<Stage?>(null); private set
+
+    val visibleSets: List<SetList>? get() = sets?.sortedByDescending { it.updatedAt }
+    val allSongs: List<Song> get() = list?.songs.orEmpty()
+    val setSongs: List<Song> get() = set?.songsFrom(allSongs).orEmpty()
+
     private var repository: SongRepository? = null
+    private var listeningToSets: Job? = null
     private var listening: Job? = null
     private var autosave: Job? = null
 
@@ -74,19 +103,26 @@ class ChorderViewModel(
     }
 
     private fun clear() {
-        listening?.cancel(); autosave?.cancel()
+        listening?.cancel(); listeningToSets?.cancel(); autosave?.cancel()
+        sets = null; set = null; stage = null; showingSets = false; setsFailed = false
         list = null; opened = null; editor = null; savedDraft = null
         keyShift = 0; query = ""; loadFailed = false; screen = Screen.Songs
     }
 
     fun reload() {
-        listening?.cancel()
-        loadFailed = false
+        listening?.cancel(); listeningToSets?.cancel()
+        loadFailed = false; setsFailed = false
         val source = repository ?: return
         listening = viewModelScope.launch {
             source.songs().catch { loadFailed = true }.collect { latest ->
                 list = latest
                 if (screen == Screen.Reading) latest.songs.find { it.id == opened?.id }?.let { opened = it }
+            }
+        }
+        listeningToSets = viewModelScope.launch {
+            source.sets().catch { setsFailed = true }.collect { latest ->
+                sets = latest
+                latest.find { it.id == set?.id }?.let { set = it }
             }
         }
     }
@@ -139,6 +175,47 @@ class ChorderViewModel(
         opened = null
     }
 
+    fun viewPages() {
+        stage = Stage(listOf(shownSong ?: return))
+        screen = Screen.Stage
+    }
+
+    // ---- set lists -------------------------------------------------------------------------------
+
+    fun createSet(name: String) { store(newSet(name)); screen = Screen.SetList }
+
+    fun openSet(id: String) { set = sets?.find { it.id == id } ?: return; screen = Screen.SetList }
+
+    fun editSet(change: SetList.() -> SetList) { store(set?.change() ?: return) }
+
+    fun duplicateSet() { set?.let { store(it.copy(id = UUID.randomUUID().toString(), name = "${it.name} copy")) } }
+
+    fun deleteSet() {
+        val gone = set ?: return
+        repository?.deleteSet(gone.id) { message = "Couldn’t delete “${gone.name}”." }
+        set = null; showingSets = true; screen = Screen.Songs
+    }
+
+    private fun store(changed: SetList) {
+        val stamped = changed.copy(updatedAt = now())
+        set = stamped
+        repository?.save(stamped) { message = "Couldn’t save “${changed.name}”. Your account may not allow changes." }
+    }
+
+    fun perform(from: Int) {
+        stage = Stage(setSongs.ifEmpty { return }, from, fromSet = true)
+        screen = Screen.Stage
+    }
+
+    fun turn(by: Int) { stage = stage?.turned(by) }
+
+    /** How many pages the song on stage takes depends on the screen, so the screen reports it. */
+    fun pagesCounted(pages: Int) {
+        val now = stage ?: return
+        val counted = now.copy(pages = pages, page = now.page.coerceAtMost(pages - 1))
+        if (counted != now) stage = counted
+    }
+
     // ---- editing ---------------------------------------------------------------------------------
 
     fun createSong(name: String, key: String, tempo: Int?) {
@@ -173,7 +250,9 @@ class ChorderViewModel(
         when (screen) {
             Screen.Editing -> { saveNow(); editor = null; keyShift = 0; screen = Screen.Reading }
             Screen.Reading -> { screen = Screen.Songs; opened = null }
-            Screen.Songs -> return false
+            Screen.Stage -> { screen = if (stage?.fromSet == true) Screen.SetList else Screen.Reading; stage = null }
+            Screen.SetList -> { screen = Screen.Songs; set = null; showingSets = true }
+            Screen.Songs -> if (showingSets) showingSets = false else return false
         }
         return true
     }

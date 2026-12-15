@@ -1,6 +1,8 @@
 package com.vinayak.chorder
 
 import com.vinayak.chorder.data.SongList
+import com.vinayak.chorder.model.toggle
+import com.vinayak.chorder.model.withKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
@@ -172,5 +174,56 @@ class ViewModelTest {
         fail = false; vm.reload(); runCurrent()
         assertFalse(vm.loadFailed)
         assertEquals(1, vm.visibleSongs!!.size)
+    }
+
+    private fun gig() { vm.createSet("Friday gig"); vm.editSet { toggle("grace").toggle("sun").toggle("green") } }
+
+    @Test fun `a set list is saved as it is put together`() = test {
+        gig(); runCurrent()
+        assertEquals(Screen.SetList, vm.screen)
+        assertEquals(listOf("grace", "sun", "green"), songs.sets.value.single().songs.map { it.id })
+        assertEquals(999L, songs.sets.value.single().updatedAt)
+    }
+
+    @Test fun `performing walks through every page of every song and stops at the ends`() = test {
+        gig(); vm.perform(0)
+        assertEquals("Amazing Grace", vm.stage!!.song!!.name)
+        vm.pagesCounted(2); vm.turn(1)
+        assertEquals(1, vm.stage!!.page)
+        vm.turn(1)
+        assertEquals("House of the Rising Sun" to 0, vm.stage!!.song!!.name to vm.stage!!.page)
+        vm.pagesCounted(1); vm.turn(1); vm.pagesCounted(1); vm.turn(1)
+        assertEquals("Greensleeves", vm.stage!!.song!!.name)
+        assertNull(vm.stage!!.next)
+        vm.turn(-1); vm.pagesCounted(1); vm.turn(-1); vm.pagesCounted(2)
+        assertEquals("going back lands on the last page", "Amazing Grace" to 1, vm.stage!!.song!!.name to vm.stage!!.page)
+        vm.turn(-1); vm.turn(-1)
+        assertEquals("Amazing Grace" to 0, vm.stage!!.song!!.name to vm.stage!!.page)
+    }
+
+    @Test fun `performing uses the keys of the set and closing returns to it`() = test {
+        gig(); vm.editSet { withKey(AMAZING_GRACE, "A") }; vm.perform(0)
+        assertEquals("A", vm.stage!!.song!!.key)
+        assertEquals("G", songs.stored("grace").key)
+        vm.back()
+        assertEquals(Screen.SetList, vm.screen)
+        vm.back()
+        assertEquals(Screen.Songs to true, vm.screen to vm.showingSets)
+        vm.back()
+        assertFalse(vm.showingSets)
+    }
+
+    @Test fun `one song opens as pages in the key on screen and closing keeps the key`() = test {
+        vm.openSong("grace"); vm.shiftKey(2); vm.viewPages()
+        assertEquals("A", vm.stage!!.song!!.key)
+        vm.back()
+        assertEquals(Screen.Reading to "A", vm.screen to vm.shownSong!!.key)
+    }
+
+    @Test fun `deleting a set keeps its songs`() = test {
+        gig(); vm.deleteSet(); runCurrent()
+        assertEquals(emptyList<Any>(), songs.sets.value)
+        assertEquals(3, vm.visibleSongs!!.size)
+        assertEquals(Screen.Songs, vm.screen)
     }
 }
