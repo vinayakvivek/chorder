@@ -66,6 +66,7 @@ fun SongsScreen(vm: ChorderViewModel) {
                 Spacer(Modifier.weight(1f))
                 AccountButton(vm)
             }
+            vm.update?.let { UpdateBar(it.version, vm.downloading, vm::installUpdate, vm::laterUpdate) }
             if (!none && !sets) SearchField(vm.query) { vm.query = it }
             when {
                 failed -> Notice("Couldn’t load your songs", "Check your connection, then try again.") { PrimaryButton("Try again", vm::reload) }
@@ -86,6 +87,22 @@ fun SongsScreen(vm: ChorderViewModel) {
     }
     if (creating && sets) NameSheet("New set list", "Create set list", "", { creating = false }) { creating = false; vm.createSet(it) }
     else if (creating) NewSongSheet({ creating = false }) { name, key, tempo -> creating = false; vm.createSong(name, key, tempo) }
+}
+
+@Composable
+private fun UpdateBar(version: String, downloading: Float?, onUpdate: () -> Unit, onLater: () -> Unit) = Row(
+    Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink.surface)
+        .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Text(
+        if (downloading == null) "Version $version is ready" else "Downloading… ${(downloading * 100).toInt()}%",
+        Modifier.weight(1f), style = style(18.sp, 600), maxLines = 2,
+    )
+    if (downloading == null) {
+        PrimaryButton("Update", onUpdate, height = 44.dp)
+        RoundIcon(Icons.Rounded.Close, "Not now", onLater, tint = Ink.quiet)
+    }
 }
 
 fun countSongs(count: Int) = when (count) { 0 -> "No songs"; 1 -> "1 song"; else -> "$count songs" }

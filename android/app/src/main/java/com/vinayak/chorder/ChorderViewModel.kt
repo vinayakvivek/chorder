@@ -8,8 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vinayak.chorder.data.Accounts
+import com.vinayak.chorder.data.NoUpdates
+import com.vinayak.chorder.data.Release
 import com.vinayak.chorder.data.SongList
 import com.vinayak.chorder.data.SongRepository
+import com.vinayak.chorder.data.Updates
 import com.vinayak.chorder.data.User
 import com.vinayak.chorder.model.EditorState
 import com.vinayak.chorder.model.SetList
@@ -18,6 +21,7 @@ import com.vinayak.chorder.model.newSet
 import com.vinayak.chorder.model.newSong
 import com.vinayak.chorder.model.songsFrom
 import com.vinayak.chorder.model.transposed
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -35,14 +39,16 @@ data class Stage(val songs: List<Song>, val index: Int = 0, val page: Int = 0, v
 
     fun turned(by: Int): Stage = when {
         page + by in 0 until pages -> copy(page = page + by)
-        index + by in songs.indices -> copy(index = index + by, page = if (by > 0) 0 else Int.MAX_VALUE, pages = 1)
-        else -> this
+        else -> skipped(by, if (by > 0) 0 else Int.MAX_VALUE) ?: this
     }
+
+    fun skipped(by: Int, page: Int = 0): Stage? = if (index + by in songs.indices) copy(index = index + by, page = page, pages = 1) else null
 }
 
 class ChorderViewModel(
     private val accounts: Accounts,
     private val songsOf: (User) -> SongRepository,
+    private val updates: Updates = NoUpdates,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -68,6 +74,11 @@ class ChorderViewModel(
     var set by mutableStateOf<SetList?>(null); private set
     var stage by mutableStateOf<Stage?>(null); private set
 
+    /** A newer version of the app, offered on the song list until installed or put off. */
+    var update by mutableStateOf<Release?>(null); private set
+    /** How much of it has downloaded, from 0 to 1, while it downloads. */
+    var downloading by mutableStateOf<Float?>(null); private set
+
     val visibleSets: List<SetList>? get() = sets?.sortedByDescending { it.updatedAt }
     val allSongs: List<Song> get() = list?.songs.orEmpty()
     val setSongs: List<Song> get() = set?.songsFrom(allSongs).orEmpty()
@@ -91,6 +102,8 @@ class ChorderViewModel(
     val waitingToSync: Boolean get() = list?.waitingToSync == true
 
     init {
+        // Offline or GitHub unreachable: say nothing, and look again next time the app starts.
+        viewModelScope.launch { update = runCatching { updates.check() }.getOrNull() }
         viewModelScope.launch {
             accounts.user.collect { next ->
                 if (next?.id == user?.id && next != null) return@collect
@@ -180,6 +193,22 @@ class ChorderViewModel(
         screen = Screen.Stage
     }
 
+    // ---- updates ---------------------------------------------------------------------------------
+
+    fun installUpdate() {
+        val release = update ?: return
+        if (downloading != null) return
+        downloading = 0f
+        viewModelScope.launch {
+            try { updates.install(release) { downloading = it } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { message = "Couldn’t download the update. Check your connection, then try again." }
+            finally { downloading = null }
+        }
+    }
+
+    fun laterUpdate() { update = null }
+
     // ---- set lists -------------------------------------------------------------------------------
 
     fun createSet(name: String) { store(newSet(name)); screen = Screen.SetList }
@@ -208,6 +237,11 @@ class ChorderViewModel(
     }
 
     fun turn(by: Int) { stage = stage?.turned(by) }
+
+    /** Goes to the start of another song; false when there is none. */
+    fun skipSong(by: Int): Boolean { stage = stage?.skipped(by) ?: return false; return true }
+
+    fun showPage(page: Int) { stage = stage?.let { it.copy(page = page.coerceIn(0, it.pages - 1)) } }
 
     /** How many pages the song on stage takes depends on the screen, so the screen reports it. */
     fun pagesCounted(pages: Int) {

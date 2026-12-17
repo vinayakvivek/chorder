@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.input.key.Key
@@ -46,8 +47,10 @@ class ScreensTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val songs = FakeSongs(GREENSLEEVES, AMAZING_GRACE, RISING_SUN)
 
+    private val updates = FakeUpdates()
+
     private fun start(signedIn: Boolean = true): ChorderViewModel {
-        val vm = ChorderViewModel(FakeAccounts(signedIn), { songs })
+        val vm = ChorderViewModel(FakeAccounts(signedIn), { songs }, updates)
         ui.setContentOn(vm)
         return vm
     }
@@ -180,5 +183,59 @@ class ScreensTest {
         assertEquals(3, pages.size)
         File("build/screens").mkdirs()
         File("build/screens/pdf.png").outputStream().use { pages[0].compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val gutter = AMAZING_GRACE.copy(lines = AMAZING_GRACE.lines.mapIndexed { i, l -> l.copy(repeat = listOf(2, 1, 3, 1, 10, 1, 4, 2)[i], bars = if (i == 4) l.bars.take(2) else l.bars) })
+
+    private fun middle(node: androidx.compose.ui.test.SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot.center.y
+
+    @Test fun `repeats sit level with the chords they follow`() {
+        songs.state.value = SongList(listOf(gutter))
+        start(); tap("Amazing Grace"); picture("repeats")
+        assertEquals(middle(ui.onAllNodesWithText("G7")[0]), middle(ui.onNodeWithText("×2", substring = false)), 4f)
+        tapIcon("Edit song"); picture("repeats-editing"); tap("Done"); tapIcon("View as pages"); picture("repeats-pages")
+    }
+
+    @Test fun `pages scroll by themselves from the page on show and stop on the page reached`() {
+        val long = AMAZING_GRACE.copy(lines = List(3) { r -> AMAZING_GRACE.lines.map { it.copy(id = "$r-${it.id}", section = if (it.section.isBlank()) "" else "${it.section} round $r") } }.flatten())
+        songs.state.value = SongList(listOf(long))
+        val vm = start(); tap("Amazing Grace"); tapIcon("View as pages"); ui.waitForIdle()
+        tapIcon("Next page"); ui.waitForIdle()
+        assertEquals(1, vm.stage!!.page)
+        ui.mainClock.autoAdvance = false
+        tap("Scroll"); runFor(4_000)
+        captureScreenRoboImage("build/screens/pages-scrolling.png")
+        ui.onNodeWithText("Verse 1 round 0").assertDoesNotExistOrHidden()
+        ui.onNodeWithContentDescription("Song pages").performClick(); runFor(500)
+        ui.onNodeWithText("Resume").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Song pages").performKeyInput { pressKey(Key.PageDown) }; runFor(500)
+        tap("Stop"); runFor(500)
+        ui.mainClock.autoAdvance = true; ui.waitForIdle()
+        assertEquals(2, vm.stage!!.page)
+        ui.onNodeWithText("Page 3 of", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun `a pedal scrolls through a set song by song`() {
+        val vm = start(); vm.createSet("Gig"); vm.editSet { toggle("sun").toggle("grace") }; vm.perform(0); ui.waitForIdle()
+        ui.mainClock.autoAdvance = false
+        tapIcon("Scroll"); runFor(500)
+        ui.onNodeWithText("Next: Amazing Grace in G").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Song pages").performKeyInput { pressKey(Key.PageDown) }; runFor(500)
+        assertEquals("Amazing Grace", vm.stage!!.song!!.name)
+        ui.onNodeWithText("Verse 1").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Song pages").performKeyInput { pressKey(Key.PageUp) }; runFor(500)
+        assertEquals("House of the Rising Sun", vm.stage!!.song!!.name)
+        androidx.test.espresso.Espresso.pressBack(); runFor(500)
+        assertEquals("Back stops the scroll first", Screen.Stage, vm.screen)
+        ui.onNodeWithText("Page 1 of 1").assertIsDisplayed()
+    }
+
+    @Test fun `a new version is offered on the song list`() {
+        updates.waiting = com.vinayak.chorder.data.Release("1.3", "apk")
+        start(); ui.onNodeWithText("Version 1.3 is ready").assertIsDisplayed(); picture("update")
+        tap("Update"); ui.waitForIdle()
+        assertEquals(1, updates.installed.size)
+        tapIcon("Not now")
+        ui.onNodeWithText("Version 1.3 is ready").assertDoesNotExistOrHidden()
     }
 }

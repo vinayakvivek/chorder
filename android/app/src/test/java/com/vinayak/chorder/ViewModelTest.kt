@@ -1,5 +1,6 @@
 package com.vinayak.chorder
 
+import com.vinayak.chorder.data.Release
 import com.vinayak.chorder.data.SongList
 import com.vinayak.chorder.model.toggle
 import com.vinayak.chorder.model.withKey
@@ -27,13 +28,14 @@ class ViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val songs = FakeSongs(GREENSLEEVES, AMAZING_GRACE, RISING_SUN)
     private val accounts = FakeAccounts()
+    private val updates = FakeUpdates()
     private lateinit var vm: ChorderViewModel
 
     @Before fun setUp() { Dispatchers.setMain(dispatcher) }
     @After fun tearDown() { Dispatchers.resetMain() }
 
     private fun test(body: TestScope.() -> Unit) = runTest(dispatcher) {
-        vm = ChorderViewModel(accounts, { songs }, now = { 999 })
+        vm = ChorderViewModel(accounts, { songs }, updates, now = { 999 })
         runCurrent()
         body()
     }
@@ -225,5 +227,43 @@ class ViewModelTest {
         assertEquals(emptyList<Any>(), songs.sets.value)
         assertEquals(3, vm.visibleSongs!!.size)
         assertEquals(Screen.Songs, vm.screen)
+    }
+
+    @Test fun `scrolling through a set moves by whole songs and stopping shows the page it reached`() = test {
+        gig(); vm.perform(0); vm.pagesCounted(3)
+        assertTrue(vm.skipSong(1))
+        assertEquals("House of the Rising Sun" to 0, vm.stage!!.song!!.name to vm.stage!!.page)
+        assertTrue(vm.skipSong(-1))
+        assertFalse(vm.skipSong(-1))
+        vm.pagesCounted(3); vm.showPage(2)
+        assertEquals(2, vm.stage!!.page)
+    }
+
+    @Test fun `offers a newer version once and installs it on request`() {
+        updates.waiting = Release("1.3", "apk")
+        test {
+            assertEquals("1.3", vm.update!!.version)
+            vm.installUpdate(); runCurrent()
+            assertEquals(listOf(Release("1.3", "apk")), updates.installed)
+            assertNull("done downloading", vm.downloading)
+            vm.laterUpdate()
+            assertNull(vm.update)
+        }
+    }
+
+    @Test fun `stays quiet when there is no update or no connection, and says so when a download fails`() {
+        updates.fail = true
+        test {
+            assertNull(vm.update)
+            assertNull(vm.message)
+        }
+        updates.fail = false; updates.waiting = Release("1.3", "apk")
+        test {
+            updates.fail = true
+            vm.installUpdate(); runCurrent()
+            assertEquals("Couldn’t download the update. Check your connection, then try again.", vm.message)
+            assertNull(vm.downloading)
+            assertNotNull(vm.update)
+        }
     }
 }

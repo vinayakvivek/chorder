@@ -57,11 +57,13 @@ import androidx.compose.ui.unit.sp
 import com.vinayak.chorder.ChorderViewModel
 import com.vinayak.chorder.model.Bar
 import com.vinayak.chorder.model.chordsInKey
+import com.vinayak.chorder.model.repeatRoom
 
 @Composable
 fun EditorScreen(vm: ChorderViewModel) {
     val state = vm.editor ?: return
     val song = state.song
+    val room = repeatRoom(song.lines.map { if (it.bars.isEmpty()) it.copy(bars = listOf(Bar())) else it })
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
     var keySheet by rememberSaveable { mutableStateOf(false) }
@@ -96,9 +98,8 @@ fun EditorScreen(vm: ChorderViewModel) {
                     if (line.section.isNotBlank()) Text(line.section, Modifier.padding(vertical = 6.dp).semantics { heading() }, style = style(17.sp, 600, Ink.brass))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BarRows(
-                            line.bars.ifEmpty { listOf(Bar()) }, 23.sp, 46.dp, Modifier.weight(1f), if (l == state.line) state.bar else -1,
+                            line.bars.ifEmpty { listOf(Bar()) }, 23.sp, 46.dp, Modifier.weight(1f), if (l == state.line) state.bar else -1, line.repeat, room,
                         ) { b -> focus.clearFocus(); vm.edit { select(l, b) } }
-                        if (line.repeat > 1) Text("×${line.repeat}", Modifier.padding(start = 8.dp), style = style(17.sp, 700))
                         RoundIcon(Icons.Rounded.MoreVert, "Line ${l + 1} options", { focus.clearFocus(); lineSheet = l }, tint = Ink.quiet)
                     }
                     BareTextField(

@@ -97,3 +97,9 @@ export function paginate(heights: number[], room: number): number[][] {
   });
   return columns;
 }
+
+/** Space to leave beside every line for "×2" after the last bar, in chord heights. The same for a whole song, so its bars line up. */
+export function repeatRoom(lines: Line[]): number {
+  const most = Math.max(1, ...lines.filter((line) => line.bars.length).map((line) => line.repeat));
+  return most === 1 ? 0 : most < 10 ? 1.25 : 1.65;
+}

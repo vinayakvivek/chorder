@@ -4,12 +4,14 @@ import com.vinayak.chorder.model.Bar
 import com.vinayak.chorder.model.Line
 import com.vinayak.chorder.model.Song
 import com.vinayak.chorder.model.barsPerRow
+import com.vinayak.chorder.model.repeatRoom
 import com.vinayak.chorder.model.songAsText
 import com.vinayak.chorder.model.songFromMap
 import com.vinayak.chorder.model.toMap
 import com.vinayak.chorder.model.transposed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongTest {
@@ -89,5 +91,13 @@ class SongTest {
         assertEquals(1, barsPerRow(listOf(200f), available = 350f))
         assertEquals(1, barsPerRow(listOf(900f), available = 350f))
         assertEquals(4, barsPerRow(emptyList(), available = 350f))
+    }
+
+    @Test fun `leaves the same room for repeats beside every line only when some line repeats`() {
+        fun lines(vararg times: Int) = times.map { Line(bars = listOf(Bar()), repeat = it) }
+        assertEquals(0f, repeatRoom(lines(1, 1)))
+        assertTrue(repeatRoom(lines(1, 3)) > 1f)
+        assertTrue(repeatRoom(lines(2, 10)) > repeatRoom(lines(2, 9)))
+        assertEquals("a line with no bars has its repeat beside its words", 0f, repeatRoom(listOf(Line(bars = emptyList(), repeat = 2))))
     }
 }

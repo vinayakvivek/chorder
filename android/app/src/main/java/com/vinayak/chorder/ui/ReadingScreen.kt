@@ -1,7 +1,6 @@
 package com.vinayak.chorder.ui
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculateZoom
@@ -33,30 +32,26 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vinayak.chorder.ChorderViewModel
+import com.vinayak.chorder.model.repeatRoom
 import com.vinayak.chorder.share.sharePdf
 import com.vinayak.chorder.share.shareText
 
@@ -66,31 +61,20 @@ fun ReadingScreen(vm: ChorderViewModel) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("reading", Context.MODE_PRIVATE) }
     var textScale by remember { mutableFloatStateOf(prefs.getFloat("textScale", 1f)) }
-    var speed by remember { mutableIntStateOf(prefs.getInt("speed", 3)) }
+    val speed = rememberScrollSpeed()
     var scrolling by rememberSaveable(song.id) { mutableStateOf(false) }
     var paused by rememberSaveable(song.id) { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
-    val density = LocalDensity.current
+    val room = repeatRoom(song.lines)
 
     val view = LocalView.current
     DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 
     androidx.activity.compose.BackHandler(scrolling) { scrolling = false }
 
-    LaunchedEffect(scrolling, paused, speed) {
-        if (!scrolling || paused) return@LaunchedEffect
-        val perSecond = with(density) { (speed * 4).dp.toPx() }
-        var last = withFrameNanos { it }
-        while (true) {
-            val time = withFrameNanos { it }
-            // Raw deltas, so dragging the page by hand never cancels the scroll; it just waits.
-            if (!list.isScrollInProgress) list.dispatchRawDelta(perSecond * (time - last) / 1e9f)
-            last = time
-            if (!list.canScrollForward) { paused = true; break }
-        }
-    }
+    AutoScroll(list, scrolling && !paused, speed.value) { paused = true }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
@@ -112,11 +96,8 @@ fun ReadingScreen(vm: ChorderViewModel) {
                             line.section, Modifier.padding(top = if (i == 0) 0.dp else 10.dp, bottom = 10.dp).semantics { heading() },
                             style = style(17.sp * textScale, 600, Ink.brass),
                         )
-                        if (line.bars.isNotEmpty()) BarRows(line.bars, 25.sp * textScale, 40.dp * textScale, Modifier.fillMaxWidth())
-                        if (line.lyrics.isNotBlank() || line.repeat > 1) Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            Text(line.lyrics, Modifier.weight(1f), style = style(18.sp * textScale, color = Ink.lyric).copy(lineHeight = 24.sp * textScale))
-                            if (line.repeat > 1) Text("×${line.repeat}", style = style(18.sp * textScale, 700))
-                        }
+                        if (line.bars.isNotEmpty()) BarRows(line.bars, 25.sp * textScale, 40.dp * textScale, Modifier.fillMaxWidth(), repeat = line.repeat, room = room)
+                        Words(line, 18.sp * textScale, 24.sp * textScale, 6.dp)
                     }
                 }
             }
@@ -131,7 +112,6 @@ fun ReadingScreen(vm: ChorderViewModel) {
         }
         if (scrolling) ScrollBar(
             speed, paused, Modifier.align(Alignment.BottomCenter),
-            onSpeed = { speed = it.coerceIn(1, 9); prefs.edit().putInt("speed", speed).apply() },
             onPause = { paused = !paused }, onStop = { scrolling = false },
         )
     }
@@ -163,18 +143,6 @@ private fun KeyStepper(vm: ChorderViewModel, key: String) {
         )
     }
     RoundIcon(Icons.Rounded.Add, "Key up", { vm.shiftKey(1) }, fill = Ink.surface)
-}
-
-@Composable
-private fun ScrollBar(speed: Int, paused: Boolean, modifier: Modifier, onSpeed: (Int) -> Unit, onPause: () -> Unit, onStop: () -> Unit) = Row(
-    modifier.padding(20.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp)).background(Ink.raised).padding(horizontal = 8.dp),
-    Arrangement.SpaceBetween, Alignment.CenterVertically,
-) {
-    RoundIcon(Icons.Rounded.Remove, "Scroll slower", { onSpeed(speed - 1) })
-    Text("Speed $speed", style = style(17.sp, 600).copy(textAlign = TextAlign.Center), maxLines = 1)
-    RoundIcon(Icons.Rounded.Add, "Scroll faster", { onSpeed(speed + 1) })
-    PadKey(if (paused) "Resume" else "Pause", onPause, Modifier.width(84.dp), size = 17.sp)
-    PrimaryButton("Stop", onStop, height = 48.dp)
 }
 
 /** Two-finger zoom that leaves one-finger scrolling to the list. */

@@ -2,6 +2,8 @@ package com.vinayak.chorder
 
 import android.content.Context
 import com.vinayak.chorder.data.Accounts
+import com.vinayak.chorder.data.Release
+import com.vinayak.chorder.data.Updates
 import com.vinayak.chorder.data.SongList
 import com.vinayak.chorder.data.SongRepository
 import com.vinayak.chorder.data.User
@@ -59,3 +61,9 @@ val AMAZING_GRACE = Song(
 )
 val RISING_SUN = Song("sun", "House of the Rising Sun", listOf(line("Am|C|D|F", "There is a house in New Orleans")), "Am", null, 200)
 val GREENSLEEVES = Song("green", "Greensleeves", listOf(line("Em|G|D|Bm", "Alas, my love, you do me wrong")), "Em", null, 100)
+
+class FakeUpdates(var waiting: Release? = null, var fail: Boolean = false) : Updates {
+    val installed = mutableListOf<Release>()
+    override suspend fun check(): Release? { if (fail) throw java.io.IOException("offline"); return waiting }
+    override suspend fun install(release: Release, progress: (Float) -> Unit) { if (fail) throw java.io.IOException("offline"); progress(0.5f); installed += release }
+}

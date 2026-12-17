@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BarRows } from './Chart';
-import { details, paginate, type Line, type Song } from './model/song';
-import { IconButton, useScreenAwake, useSize } from './ui';
+import { BarRows, Words } from './Chart';
+import { details, paginate, repeatRoom, type Line, type Song } from './model/song';
+import { ScrollBar } from './ScrollBar';
+import { Icon, IconButton, useScreenAwake, useSize } from './ui';
 
 interface Props {
   /** One song, or a whole set in playing order. */
@@ -13,12 +14,18 @@ interface Props {
 }
 
 const SWIPE = 45;
+/** Widest a scrolling page gets, so bars don't spread thin on big screens. */
+const SHEET = 820;
 const FORWARD = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
 const BACK = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
 
-/** White pages laid out like the PDF, shaped to the screen: turned, never scrolled. Page-turner pedals send the same keys as a keyboard. */
+/** White pages laid out like the PDF and shaped to the screen. They are turned, or join into one long sheet that scrolls by itself. Page-turner pedals send the same keys as a keyboard. */
 export function Stage({ songs, start = 0, fullScreen = false, onSong, onClose }: Props) {
   const [at, setAt] = useState({ song: Math.min(start, Math.max(0, songs.length - 1)), page: 0 });
+  /** Set while the sheet scrolls by itself: the block it started from. */
+  const [scroll, setScroll] = useState<{ from: number } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   const [paper, { width, height }] = useSize<HTMLDivElement>();
   const song = songs[Math.min(at.song, songs.length - 1)];
   useScreenAwake();
@@ -27,22 +34,53 @@ export function Stage({ songs, start = 0, fullScreen = false, onSong, onClose }:
   const margin = width < 600 ? 20 : 40;
   const perPage = width > height && width >= 700 ? 2 : 1;
   const column = (width - 2 * margin - (perPage - 1) * 48) / perPage;
-  const size = Math.min(30, Math.max(23, column * 0.036));
-  const blocks = song ? [<Heading key="title" song={song} />, ...song.lines.map((line) => <Block key={line.id} line={line} size={size} />)] : [];
+  const top = Math.min(margin, 28);
+  const long = Math.min(width - 2 * margin, SHEET);
+  const blocksFor = (across: number) => {
+    const size = Math.min(30, Math.max(23, across * 0.036));
+    const room = repeatRoom(song?.lines ?? []);
+    return song ? [<Heading key="title" song={song} />, ...song.lines.map((line) => <Block key={line.id} line={line} size={size} room={room} />)] : [];
+  };
+  const blocks = blocksFor(column);
 
   const [measure, heights] = useHeights([song, column]);
-  const columns = paginate(heights, height - 2 * Math.min(margin, 28));
+  const columns = paginate(heights, height - 2 * top);
   const pages = Math.ceil(columns.length / perPage);
   const page = Math.min(at.page, pages - 1);
   const next = songs[at.song + 1];
+  const upNext = next && `Next: ${next.name}${next.key && ` in ${next.key}`}`;
+
+  const startScroll = () => { setScroll({ from: columns[page * perPage]?.[0] ?? 0 }); setPaused(false); };
+  const stopScroll = () => {
+    const seen = [...sheet.current!.children].findIndex((block) => (block as HTMLElement).offsetTop + block.clientHeight > sheet.current!.parentElement!.scrollTop + top);
+    const block = seen < 0 ? blocks.length - 1 : Math.min(seen, blocks.length - 1);
+    setAt({ ...at, page: Math.floor(columns.findIndex((items) => items.includes(block)) / perPage) });
+    setScroll(null);
+  };
+  useLayoutEffect(() => {
+    if (!scroll) return;
+    // The chart settles its own layout first; this still runs before anything is painted.
+    const frame = requestAnimationFrame(() => {
+      const first = sheet.current!.children[scroll.from] as HTMLElement | undefined;
+      sheet.current!.parentElement!.scrollTop = scroll.from && first ? first.offsetTop - top : 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scroll, at.song]);
 
   const turn = (by: 1 | -1) => {
-    if (page + by >= 0 && page + by < pages) setAt({ ...at, page: page + by });
+    if (scroll) {
+      const view = sheet.current!.parentElement!;
+      const last = sheet.current!.lastElementChild as HTMLElement;
+      // Barely into a song, going back means the one before.
+      const atEdge = by > 0 ? last.offsetTop + last.offsetHeight - view.clientHeight - view.scrollTop < 4 : view.scrollTop < view.clientHeight * 0.1;
+      if (atEdge && songs[at.song + by]) { setAt({ song: at.song + by, page: 0 }); setScroll({ from: 0 }); setPaused(false); onSong?.(at.song + by); }
+      else if (!atEdge || by < 0) view.scrollTop += by * view.clientHeight * 0.85;
+    } else if (page + by >= 0 && page + by < pages) setAt({ ...at, page: page + by });
     else if (songs[at.song + by]) { setAt({ song: at.song + by, page: by > 0 ? 0 : Infinity }); onSong?.(at.song + by); }
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || (scroll && (e.key === 'Escape' || e.key === ' '))) return;
     if (e.key === 'Escape') onClose();
     const by = FORWARD.includes(e.key) ? 1 : BACK.includes(e.key) ? -1 : 0;
     if (!by || ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement).closest('button'))) return;
@@ -64,7 +102,7 @@ export function Stage({ songs, start = 0, fullScreen = false, onSong, onClose }:
     <main className="stage">
       <div
         ref={paper} className="paper"
-        onClick={(e) => { if (!zoomed()) turn(e.clientX < innerWidth / 3 ? -1 : 1); }}
+        onClick={(e) => { if (zoomed()) return; if (scroll) setPaused(!paused); else turn(e.clientX < innerWidth / 3 ? -1 : 1); }}
         onTouchStart={(e) => { touch.current = e.touches.length === 1 && !zoomed() ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }}
         onTouchEnd={(e) => {
           if (!touch.current) return;
@@ -74,27 +112,32 @@ export function Stage({ songs, start = 0, fullScreen = false, onSong, onClose }:
         }}
       >
         <div ref={measure} className="measure" aria-hidden="true" style={{ width: column }}>{blocks}</div>
-        <div className="spread" style={{ padding: `${Math.min(margin, 28)}px ${margin}px`, columnGap: 48, gridTemplateColumns: `repeat(${perPage}, ${column}px)` }}>
+        {scroll ? (
+          <div className="long">
+            <div ref={sheet} style={{ width: long, padding: `${top}px 0 ${height * 0.6}px` }}>{blocksFor(long)}{next && <p className="up-next">{upNext}</p>}</div>
+          </div>
+        ) : <div className="spread" style={{ padding: `${top}px ${margin}px`, columnGap: 48, gridTemplateColumns: `repeat(${perPage}, ${column}px)` }}>
           {columns.slice(page * perPage, (page + 1) * perPage).map((items, c) => <div key={c}>{items.map((i) => blocks[i])}</div>)}
-        </div>
+        </div>}
       </div>
-      <footer>
+      {scroll ? <footer><ScrollBar area={() => sheet.current!.parentElement!} paused={paused} onPause={setPaused} onStop={stopScroll} /></footer> : <footer>
         <IconButton name="close" label="Close" onClick={onClose} />
-        <p aria-live="polite"><span>{song ? `Page ${page + 1} of ${pages}` : 'No songs'}</span>{next && <b>Next: {next.name}{next.key && ` in ${next.key}`}</b>}</p>
+        <p aria-live="polite"><span>{song ? `Page ${page + 1} of ${pages}` : 'No songs'}</span>{next && <b>{upNext}</b>}</p>
         <IconButton name="left" label="Previous page" disabled={page === 0 && at.song === 0} onClick={() => turn(-1)} />
         <IconButton name="right" label="Next page" disabled={page >= pages - 1 && !next} onClick={() => turn(1)} />
-      </footer>
+        <button type="button" className={`primary small${songs.length > 1 ? ' brief' : ''}`} aria-label="Scroll" title="Scroll" disabled={!song} onClick={startScroll}><Icon name="down" /><span>Scroll</span></button>
+      </footer>}
     </main>
   );
 }
 
 const Heading = ({ song }: { song: Song }) => <div className="title"><h1>{song.name}</h1>{details(song) && <p>{details(song)}</p>}</div>;
 
-const Block = ({ line, size }: { line: Line; size: number }) => (
+const Block = ({ line, size, room }: { line: Line; size: number; room: number }) => (
   <section className="line" style={{ fontSize: size * 0.72 }}>
     {line.section.trim() && <h2>{line.section}</h2>}
-    {line.bars.length > 0 && <BarRows bars={line.bars} size={size} />}
-    {(line.lyrics.trim() || line.repeat > 1) && <p><span>{line.lyrics}</span>{line.repeat > 1 && <b>×{line.repeat}</b>}</p>}
+    {line.bars.length > 0 && <BarRows bars={line.bars} size={size} repeat={line.repeat} room={room} />}
+    <Words line={line} />
   </section>
 );
 

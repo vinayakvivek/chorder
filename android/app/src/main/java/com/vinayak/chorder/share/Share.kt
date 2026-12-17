@@ -13,6 +13,7 @@ import com.vinayak.chorder.model.Line
 import com.vinayak.chorder.model.Song
 import com.vinayak.chorder.model.barsPerRow
 import com.vinayak.chorder.model.details
+import com.vinayak.chorder.model.repeatRoom
 import com.vinayak.chorder.model.songAsText
 import com.vinayak.chorder.ui.chordScale
 import java.io.File
@@ -75,27 +76,29 @@ class ChartPrinter(context: Context) {
         wrap(song.name, title, BODY).forEach { canvas.drawText(it, MARGIN, y, title); y += 28f }
         song.details().takeIf { it.isNotEmpty() }?.let { canvas.drawText(it, MARGIN, y - 8f, detail); y += 12f }
         y += 6f
+        val bars = BODY - 17f * repeatRoom(song.lines)
         song.lines.forEach { line ->
-            val block = Block(line)
+            val block = Block(line, bars)
             if (y + block.height > HEIGHT - MARGIN) { canvas = nextPage(); y = MARGIN }
             block.draw(canvas, y)
             y += block.height
         }
     }
 
-    private inner class Block(private val line: Line) {
-        private val perRow = barsPerRow(line.bars.map { b -> b.chords.sumOf { chordPaint(b.chords.size).measureText(it).toDouble() }.toFloat() + 10f * (b.chords.size + 1) }, BODY)
+    private inner class Block(private val line: Line, private val width: Float) {
+        private val perRow = barsPerRow(line.bars.map { b -> b.chords.sumOf { chordPaint(b.chords.size).measureText(it).toDouble() }.toFloat() + 10f * (b.chords.size + 1) }, width)
         private val rows = line.bars.chunked(perRow)
         private val words = wrap(line.lyrics, lyric, BODY - 40f)
         private val headed = line.section.isNotBlank()
-        private val textRows = maxOf(words.size, if (line.repeat > 1) 1 else 0)
+        private val timesByWords = line.repeat > 1 && line.bars.isEmpty()
+        private val textRows = maxOf(words.size, if (timesByWords) 1 else 0)
         val height = (if (headed) 22f else 0f) + rows.size * ROW + textRows * 16f + 14f
 
         fun draw(canvas: Canvas, top: Float) {
             var y = top
             if (headed) { canvas.drawText(line.section, MARGIN, y + 13f, section); y += 22f }
-            val cell = BODY / perRow
-            rows.forEach { row ->
+            val cell = width / perRow
+            rows.forEachIndexed { r, row ->
                 row.forEachIndexed { i, bar ->
                     val left = MARGIN + i * cell
                     canvas.drawLine(left, y, left, y + ROW - 4f, rule)
@@ -105,9 +108,10 @@ class ChartPrinter(context: Context) {
                     var x = left + gap
                     bar.chords.forEach { canvas.drawText(it, x, y + 18f, paint); x += paint.measureText(it) + gap }
                 }
+                if (line.repeat > 1 && r == rows.lastIndex) canvas.drawText("×${line.repeat}", MARGIN + row.size * cell + 4f, y + 17f, section)
                 y += ROW
             }
-            if (line.repeat > 1) "×${line.repeat}".let { canvas.drawText(it, MARGIN + BODY - section.measureText(it), y + 10f, section) }
+            if (timesByWords) "×${line.repeat}".let { canvas.drawText(it, MARGIN + BODY - section.measureText(it), y + 10f, section) }
             words.forEach { canvas.drawText(it, MARGIN, y + 10f, lyric); y += 16f }
         }
     }

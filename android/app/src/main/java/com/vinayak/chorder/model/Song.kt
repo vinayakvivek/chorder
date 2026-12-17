@@ -109,3 +109,9 @@ fun paginate(heights: List<Int>, room: Int): List<List<Int>> {
     }
     return columns
 }
+
+/** Space to leave beside every line for "×2" after the last bar, in chord heights. The same for a whole song, so its bars line up. */
+fun repeatRoom(lines: List<Line>): Float {
+    val most = lines.filter { it.bars.isNotEmpty() }.maxOfOrNull { it.repeat } ?: 1
+    return if (most <= 1) 0f else if (most < 10) 1.25f else 1.65f
+}

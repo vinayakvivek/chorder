@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { barsPerRow, chordsOf, type Bar } from './model/song';
+import { barsPerRow, chordsOf, type Bar, type Line } from './model/song';
 import { useSize } from './ui';
 
 const FONT = '"Atkinson Hyperlegible Next Variable", sans-serif';
@@ -25,6 +25,9 @@ function useFontReady() {
 interface Props {
   bars: Bar[];
   size: number;
+  /** How often the line is played, shown after its last bar in the space `repeatRoom` gives. */
+  repeat?: number;
+  room?: number;
   selected?: number;
   /** Text being typed into the selected bar. */
   draft?: string | null;
@@ -33,12 +36,12 @@ interface Props {
 }
 
 /** One line of the chart: bar lines with the chords centred between them. */
-export function BarRows({ bars, size, selected = -1, draft = null, onPick }: Props) {
+export function BarRows({ bars, size, repeat = 1, room = 0, selected = -1, draft = null, onPick }: Props) {
   const [ref, { width }] = useSize<HTMLDivElement>();
   useFontReady();
-  const perRow = width ? barsPerRow(bars.map((bar, i) => roomNeeded(i === selected && draft !== null ? [draft] : bar, size)), width) : 4;
+  const perRow = width ? barsPerRow(bars.map((bar, i) => roomNeeded(i === selected && draft !== null ? [draft] : bar, size)), width - room * size) : 4;
   return (
-    <div ref={ref} className="bars" style={{ gridTemplateColumns: `repeat(${perRow}, 1fr)`, fontSize: size }}>
+    <div ref={ref} className="bars" style={{ gridTemplateColumns: `repeat(${perRow}, 1fr)`, fontSize: size, paddingRight: `${room}em` }}>
       {bars.map((bar, i) => {
         const chords = chordsOf(bar);
         const on = i === selected;
@@ -46,11 +49,18 @@ export function BarRows({ bars, size, selected = -1, draft = null, onPick }: Pro
         const inside = on && draft !== null
           ? <span className="block" style={{ fontSize: `${scaleFor(chordsOf([draft]).length)}em` }}><span className="draft">{draft}</span></span>
           : <span className="block" style={{ fontSize: `${scaleFor(chords.length)}em` }}>{chords.map((chord, c) => <span key={c}>{chord}</span>)}</span>;
+        const times = repeat > 1 && i === bars.length - 1 && <b className="times">×{repeat}</b>;
         const className = `bar${ends ? ' ends' : ''}${on ? ' on' : ''}`;
         return onPick
-          ? <button type="button" key={i} className={className} aria-pressed={on} aria-label={`Bar ${i + 1}, ${chords.join(' ') || 'empty'}`} onClick={() => onPick(i)}>{inside}</button>
-          : <div key={i} className={className}>{inside}</div>;
+          ? <button type="button" key={i} className={className} aria-pressed={on} aria-label={`Bar ${i + 1}, ${chords.join(' ') || 'empty'}${times ? `, line played ${repeat} times` : ''}`} onClick={() => onPick(i)}>{inside}{times}</button>
+          : <div key={i} className={className}>{inside}{times}</div>;
       })}
     </div>
   );
 }
+
+/** The lyrics under a line. A line with no bars has its repeat here instead. */
+export const Words = ({ line: { bars, lyrics, repeat } }: { line: Line }) => {
+  const times = !bars.length && repeat > 1;
+  return (lyrics.trim() || times) && <p><span>{lyrics}</span>{times && <b>×{repeat}</b>}</p>;
+};

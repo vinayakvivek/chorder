@@ -62,28 +62,28 @@ fun RoundIcon(icon: ImageVector, label: String, onClick: () -> Unit, modifier: M
     ) { Icon(icon, label, Modifier.size(24.dp), tint = tint) }
 
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, height: Dp = 56.dp) =
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, height: Dp = 56.dp, fill: Color = Ink.brass, ink: Color = Ink.ground) =
     Row(
         modifier.height(height).clip(RoundedCornerShape(if (height < 56.dp) 14.dp else 16.dp))
-            .background(if (enabled) Ink.brass else Ink.raised)
+            .background(if (enabled) fill else Ink.raised)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (height < 56.dp) 18.dp else 22.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (enabled) Ink.ground else Ink.quiet
-        if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = ink); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = style(if (height < 56.dp) 17.sp else 18.sp, 700, ink), maxLines = 1)
+        val shown = if (enabled) ink else Ink.quiet
+        if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = shown); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = style(if (height < 56.dp) 17.sp else 18.sp, 700, shown), maxLines = 1)
     }
 
 /** A flat key: chord pad keys, pickers, small chips. */
 @Composable
-fun PadKey(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = Ink.raised, selected: Boolean = false, size: TextUnit = 18.sp, height: Dp = 48.dp, label: String? = null) =
+fun PadKey(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = Ink.raised, selected: Boolean = false, size: TextUnit = 18.sp, height: Dp = 48.dp, label: String? = null, ink: Color = Ink.text) =
     Box(
         modifier.height(height).clip(RoundedCornerShape(12.dp)).background(if (selected) Ink.brass else fill)
             .clickable(role = Role.Button, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = style(size, 600, if (selected) Ink.ground else Ink.text), maxLines = 1, softWrap = false) }
+    ) { Text(text, style = style(size, 600, if (selected) Ink.ground else ink), maxLines = 1, softWrap = false) }
 
 /** Equal-width cells, [columns] to a row. */
 @Composable

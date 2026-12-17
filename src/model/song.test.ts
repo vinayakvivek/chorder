@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { barsPerRow, chordsOf, newLine, songAsText, songFromData, songToData, transposed, type Song } from './song';
+import { describe, expect, test } from 'vitest';
+import { barsPerRow, chordsOf, newLine, repeatRoom, songAsText, songFromData, songToData, transposed, type Song } from './song';
 
 const label = (s: string) => ({ label: s });
 
@@ -57,4 +57,16 @@ test('fits four bars per row, or fewer when chords need the room', () => {
   expect(barsPerRow([20, 120], 350)).toBe(2);
   expect(barsPerRow([200], 350)).toBe(1);
   expect(barsPerRow([], 350)).toBe(4);
+});
+
+describe('room for repeats', () => {
+  const song = (...times: number[]) => times.map((repeat) => ({ ...newLine(), repeat }));
+  test('is left beside every line, so bars stay lined up, only when some line repeats', () => {
+    expect(repeatRoom(song(1, 1))).toBe(0);
+    expect(repeatRoom(song(1, 3))).toBeGreaterThan(1);
+    expect(repeatRoom(song(2, 10))).toBeGreaterThan(repeatRoom(song(2, 9)));
+  });
+  test('is not needed by a line with no bars, whose repeat sits with its words', () => {
+    expect(repeatRoom([{ ...newLine(), bars: [], repeat: 2 }])).toBe(0);
+  });
 });

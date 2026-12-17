@@ -3,7 +3,7 @@ import { closeTo, go } from './App';
 import { BarRows } from './Chart';
 import { chordsInKey, ROOTS } from './model/chord';
 import * as ed from './model/editor';
-import type { Song } from './model/song';
+import { repeatRoom, type Song } from './model/song';
 import { IconButton, KeyPicker, MenuItem, Sheet, TempoField, toTempo } from './ui';
 
 const AUTOSAVE_MS = 800;
@@ -16,6 +16,7 @@ export function Editor({ song: start, waiting, onSave }: { song: Song; waiting: 
   const [draft, setDraft] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'key' | number | null>(null);
   const { song } = state;
+  const room = repeatRoom(song.lines.map((line) => (line.bars.length ? line : { ...line, bars: [[]] })));
 
   const settle = (now: ed.Editor) => (draft === null ? now : ed.typeBar(now, draft));
   const edit = (change: (now: ed.Editor) => ed.Editor) => { setState(change(settle(state))); setDraft(null); };
@@ -106,8 +107,7 @@ export function Editor({ song: start, waiting, onSave }: { song: Song; waiting: 
             <section key={line.id} className="line">
               {line.section.trim() && <h2>{line.section}</h2>}
               <div className="line-row">
-                <BarRows bars={on && selected === bars.length ? [...bars, []] : bars} size={innerWidth < 700 ? 23 : 28} selected={on ? selected : -1} draft={on ? draft : null} onPick={(b) => edit((s) => ed.select(s, l, b))} />
-                {line.repeat > 1 && <b>×{line.repeat}</b>}
+                <BarRows bars={on && selected === bars.length ? [...bars, []] : bars} size={innerWidth < 700 ? 23 : 28} repeat={line.repeat} room={room} selected={on ? selected : -1} draft={on ? draft : null} onPick={(b) => edit((s) => ed.select(s, l, b))} />
                 <IconButton name="more" label={`Line ${l + 1} options`} onClick={() => setSheet(l)} />
               </div>
               <input className="lyrics" aria-label={`Lyrics for line ${l + 1}`} placeholder="Add lyrics" value={line.lyrics} onChange={(e) => { const text = e.target.value; edit((s) => ed.setLyrics(s, l, text)); }} />

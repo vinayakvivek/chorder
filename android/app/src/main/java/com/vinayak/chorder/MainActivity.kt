@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.vinayak.chorder.data.FirestoreSongs
+import com.vinayak.chorder.data.GitHubUpdates
 import com.vinayak.chorder.data.GoogleAccounts
 import com.vinayak.chorder.ui.ChorderTheme
 import com.vinayak.chorder.ui.EditorScreen
@@ -38,7 +39,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private val vm: ChorderViewModel by viewModels {
         viewModelFactory {
-            initializer { ChorderViewModel(GoogleAccounts(applicationContext, FirebaseConfig.WEB_CLIENT_ID), { FirestoreSongs(it.id) }) }
+            initializer { ChorderViewModel(GoogleAccounts(applicationContext, FirebaseConfig.WEB_CLIENT_ID), { FirestoreSongs(it.id) }, GitHubUpdates(applicationContext)) }
         }
     }
 

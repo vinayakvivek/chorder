@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { closeTo, go, openOver } from './App';
-import { BarRows } from './Chart';
-import { details, songAsText, transposed, type Song } from './model/song';
+import { BarRows, Words } from './Chart';
+import { details, repeatRoom, songAsText, transposed, type Song } from './model/song';
+import { ScrollBar } from './ScrollBar';
 import { Stage } from './Stage';
 import { Icon, IconButton, MenuItem, Sheet, useScreenAwake } from './ui';
 
@@ -10,10 +11,12 @@ interface Props { song: Song; names: string[]; asPage: boolean; onSave: (song: S
 export function Reading({ song: saved, names, asPage, onSave, onDelete }: Props) {
   const [shift, setShift] = useState(0);
   const [scrolling, setScrolling] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [menu, setMenu] = useState<'' | 'song' | 'delete'>('');
   const [copied, setCopied] = useState(false);
   const song = transposed(saved, shift);
   const size = innerWidth < 700 ? 25 : 32;
+  const room = repeatRoom(song.lines);
   useScreenAwake();
 
   const copy = async () => {
@@ -48,13 +51,13 @@ export function Reading({ song: saved, names, asPage, onSave, onDelete }: Props)
         {song.lines.map((line) => (
           <section key={line.id} className="line">
             {line.section.trim() && <h2>{line.section}</h2>}
-            {line.bars.length > 0 && <BarRows bars={line.bars} size={size} />}
-            {(line.lyrics.trim() || line.repeat > 1) && <p><span>{line.lyrics}</span>{line.repeat > 1 && <b>×{line.repeat}</b>}</p>}
+            {line.bars.length > 0 && <BarRows bars={line.bars} size={size} repeat={line.repeat} room={room} />}
+            <Words line={line} />
           </section>
         ))}
       </article>
 
-      {scrolling ? <ScrollBar onStop={() => setScrolling(false)} /> : (
+      {scrolling ? <ScrollBar area={() => document.scrollingElement!} paused={paused} onPause={setPaused} onStop={() => setScrolling(false)} /> : (
         <footer className="dock">
           <div className="dock-inside">
             <IconButton name="remove" label="Key down" className="filled" onClick={() => setShift((shift - 1) % 12)} />
@@ -63,7 +66,7 @@ export function Reading({ song: saved, names, asPage, onSave, onDelete }: Props)
               <small>{shift === 0 ? 'as saved' : saved.key ? `reset to ${saved.key}` : 'reset'}</small>
             </button>
             <IconButton name="add" label="Key up" className="filled" onClick={() => setShift((shift + 1) % 12)} />
-            <button type="button" className="primary push" onClick={() => setScrolling(true)}><Icon name="down" />Scroll</button>
+            <button type="button" className="primary push" onClick={() => { setPaused(false); setScrolling(true); }}><Icon name="down" />Scroll</button>
           </div>
         </footer>
       )}
@@ -87,54 +90,5 @@ export function Reading({ song: saved, names, asPage, onSave, onDelete }: Props)
         </Sheet>
       )}
     </main>
-  );
-}
-
-const SPEED = 'chorder.speed';
-
-function ScrollBar({ onStop }: { onStop: () => void }) {
-  const [speed, setSpeed] = useState(() => Number(localStorage.getItem(SPEED)) || 3);
-  const [paused, setPaused] = useState(false);
-  const change = (by: number) => {
-    const next = Math.min(9, Math.max(1, speed + by));
-    setSpeed(next);
-    localStorage.setItem(SPEED, String(next));
-  };
-
-  useEffect(() => {
-    if (paused) return;
-    let frame = 0;
-    let last = performance.now();
-    let place = scrollY;
-    const tick = (now: number) => {
-      // Scrolling by hand wins: carry on from wherever the page was left.
-      if (Math.abs(scrollY - place) > 2) place = scrollY;
-      place += (speed * 4 * (now - last)) / 1000;
-      last = now;
-      scrollTo(0, place);
-      if (place >= document.documentElement.scrollHeight - innerHeight) setPaused(true);
-      else frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [speed, paused]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onStop();
-      if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); setPaused((p) => !p); }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [onStop]);
-
-  return (
-    <div className="scroll-bar">
-      <IconButton name="remove" label="Scroll slower" onClick={() => change(-1)} />
-      <b>Speed {speed}</b>
-      <IconButton name="add" label="Scroll faster" onClick={() => change(1)} />
-      <button type="button" className="text" onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-      <button type="button" className="primary small" onClick={onStop}>Stop</button>
-    </div>
   );
 }
